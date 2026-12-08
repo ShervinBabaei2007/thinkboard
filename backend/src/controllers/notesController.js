@@ -1,4 +1,14 @@
+import mongoose from "mongoose";
+
 import Note from "../model/Note.js";
+
+// A missing or invalid field is the client's mistake: answer 400 and name the fields, not a generic 500.
+function invalidFields(error, res) {
+  if (!(error instanceof mongoose.Error.ValidationError)) return false;
+  const fields = Object.keys(error.errors);
+  res.status(400).json({ message: `Missing or invalid: ${fields.join(", ")}`, fields });
+  return true;
+}
 
 export async function getAllNotes(req, res) {
   try {
@@ -29,6 +39,7 @@ export async function createNote(req, res) {
     const savedNote = await note.save();
     res.status(201).json(savedNote);
   } catch (error) {
+    if (invalidFields(error, res)) return;
     console.error("Error in createNote controller", error);
     res.status(500).json({ message: "Internal server error" });
   }
@@ -40,7 +51,7 @@ export async function updateNote(req, res) {
     const updatedNote = await Note.findByIdAndUpdate(
       req.params.id,
       { title, content },
-      { new: true },
+      { returnDocument: "after", runValidators: true },
     );
 
     if (!updatedNote) {
@@ -49,6 +60,7 @@ export async function updateNote(req, res) {
 
     res.status(200).json(updatedNote);
   } catch (error) {
+    if (invalidFields(error, res)) return;
     console.error("Error in updateNote controller", error);
     res.status(500).json({ message: "Internal server error" });
   }
